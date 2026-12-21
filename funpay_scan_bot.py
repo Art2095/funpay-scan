@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-Автоскан FunPay по расписанию (для GitHub Actions). ВЕРСИЯ 2 — «понятная сводка».
-Скрипт снимает лоты разделов, сверяет только РАБОЧИЕ номиналы из WATCHLIST
-(вшиты закупочные цены FZR) и шлёт в Telegram готовый вердикт:
-мин рынка → рекомендуемое поле → маржа в рублях и процентах.
+Автоскан FunPay по расписанию (для GitHub Actions). ВЕРСИЯ 3 — «честные пакеты».
+Скрипт снимает лоты разделов, разделяет пакеты по точному лейблу
+(«250+25» и «275» — РАЗНЫЕ товары, не складывать), сверяет только рабочие
+позиции из WATCHLIST (закупочные цены FZR вшиты) и шлёт в Telegram вердикт:
+мин рынка → рекомендуемое поле → маржа по лучшей закупке (FZR/RSC).
 
-СЕКРЕТЫ: токен бота и chat_id берутся из переменных окружения
-TG_TOKEN и TG_CHAT — никогда не вписываются в код.
+СЕКРЕТЫ: токены берутся из переменных окружения TG_TOKEN, TG_CHAT,
+RSC_API_TOKEN — никогда не вписываются в код.
 """
 
 import os
@@ -15,6 +16,7 @@ import time
 import urllib.request
 import urllib.parse
 import json
+import unicodedata
 from html.parser import HTMLParser
 from statistics import median
 
@@ -26,59 +28,97 @@ from statistics import median
 # Контрольная калибровка: лот "250+25 RU" = 461,91 RUB = 5,73 USD -> 80,6.
 FUNPAY_USD_RATE = 80.6
 
-# RSC (ReSellCodes): цены в USD списываются балансом USDT -> рубли считаем
-# по рабочему курсу пользователя. Правь при изменении курса.
+# RSC (ReSellCodes): цены в USD списываются балансом USDT -> рубли по курсу.
 RSC_USD_RATE = 86.05
 RSC_API_TOKEN = os.environ.get("RSC_API_TOKEN", "")
 RSC_BASE = "https://resell.codes/api/v1"
 
-# RSC-закупки для позиций WATCHLIST: по какому семейству API и как искать оффер.
-# "match" — regex по offer_id/card_id ИЛИ названию (без учёта регистра).
-# "region_hint" — фильтр категорий по подстроке (ru/global); None — все.
-RSC_LOOKUPS = [
-    {"key": ("PUBG UC", 60, "OTHER", "ID"), "family": "top-ups",
-     "query": "pubg", "match": r"^60[_ \\+]?uc|^60\\s*uc", "region_hint": None},
-    {"key": ("Genshin Луна", 30, "OTHER", "ID"), "family": "top-ups",
-     "query": "genshin", "match": r"welkin|moon", "region_hint": None},
-    {"key": ("MLBB алмазы", 275, "RU", "ID"), "family": "top-ups",
-     "query": "mobile legends", "match": r"^275[_ ]diamonds|^275 \\+? ?", "region_hint": "ru"},
-    {"key": ("MLBB алмазы", 565, "RU", "ID"), "family": "top-ups",
-     "query": "mobile legends", "match": r"^565[_ ]diamonds|^565 \\+? ?", "region_hint": "ru"},
-    {"key": ("MLBB алмазы", 706, "Global", "ID"), "family": "top-ups",
-     "query": "mobile legends", "match": r"625.{0,4}81", "region_hint": "global"},
-    {"key": ("MLBB алмазы", 172, "RU", "ID"), "family": "top-ups",
-     "query": "mobile legends", "match": r"156.{0,4}16", "region_hint": "ru"},
-    {"key": ("MLBB алмазы", 3688, "Global", "ID"), "family": "top-ups",
-     "query": "mobile legends", "match": r"3099", "region_hint": "global"},
-]
+# ================================================================
+# WATCHLIST — закупки FZR на 21.12 (цены сняты живым запросом каталога).
+# Ключ: (раздел, ЛЕЙБЛ пакета, регион, способ) -> закупка ₽.
+# Лейбл — точное написание пакета из FunPay-лота: "250+25" или "275".
+# Это разные товары: 250+25 = First Top-Up Bonus (новичковый), 275 = обычное пополнение.
+# ВНИМАНИЕ (FZR, note): пакеты 156+16, 625+81, 3099+589 НЕ выдаются
+# RU-аккаунтам — их продаём только покупателям с Global-сервером.
+# ================================================================
+WATCHLIST = {
+    # MLBB: «250+25» и «275» на FunPay — один стандартный пакет (250+25 бонус).
+    # FZR: RU-категория «275 Diamonds» $4,69; GL-категория «250+25 First Top-Up
+    # Bonus» $3,80 (на 19% дешевле, но выдать RU-аккаунту — только после теста).
+    # ВНИМАНИЕ (FZR note): 156+16, 625+81, 3099+589 НЕ выдаются RU-аккаунтам.
+    ("MLBB алмазы", "275", "RU/CIS", "*"): 403.52,
+    ("MLBB алмазы", "565", "RU/CIS", "*"): 811.27,
+    ("MLBB алмазы", "1155", "RU/CIS", "*"): 1627.89,
+    ("MLBB алмазы", "250+25", "RU/CIS", "*"): 327.16,   # GL-закупка, подтвердить тестом
+    ("MLBB алмазы", "625+81", "Global", "*"): 821.87,
+    ("MLBB алмазы", "3099+589", "Global", "*"): 4107.74,
+    ("MLBB алмазы", "Weekly", "RU/CIS", "*"): 160.90,
+    ("MLBB алмазы", "Twilight", "Global", "*"): 698.65,
+    # Roblox: FZR Roblox (RU)/(Global), цены сняты 21.12 19:50
+    ("Roblox Робуксы", "50", "Global", "*"): 47.40,
+    ("Roblox Робуксы", "1500", "RU/CIS", "*"): 1280.55,
+    ("Roblox Робуксы", "3625", "RU/CIS", "*"): 2960.99,
+    ("Roblox Робуксы", "2000", "RU/CIS", "*"): 1611.66,
+    ("Roblox Робуксы", "1000", "Global", "*"): 799.40,
+    ("Roblox Робуксы", "500", "Global", "*"): 410.50,
+    # Free Fire: FZR CIS/EU, топап по Player ID, цены сняты 21.12 19:50
+    ("Free Fire алмазы", "110", "RU/CIS", "*"): 66.72,
+    ("Free Fire алмазы", "6160", "RU/CIS", "*"): 3381.02,
+    ("Free Fire алмазы", "25", "EU", "*"): 21.64,
+    ("Free Fire алмазы", "2420", "EU", "*"): 1683.48,
+    ("Free Fire алмазы", "Weekly", "RU/CIS", "*"): 133.46,
+    # Marvel Rivals: топап по Player ID
+    ("Marvel Rivals", "100", "*", "*"): 67.13,
+    ("Marvel Rivals", "1000", "*", "*"): 672.91,
+    # Once Human: топап по User ID + Server Region + Server
+    ("Once Human", "62", "*", "*"): 80.71,
+    ("Once Human", "ShiningStar", "*", "*"): 77.45,
+    # Genshin: Welkin (по логину HoYoverse + UID)
+    ("Genshin Луна", "Welkin", "OTHER", "ID"): 344.83,
+    # PUBG: пополнение по ID
+    ("PUBG UC", "60", "OTHER", "ID"): 68.80,
+}
 
-# Разделы для скана: (название, url)
+# Разделы для скана: (название, url). Roblox — раздел валюты (chips),
+# остальные — лотовые разделы.
 SECTIONS = [
     ("MLBB алмазы", "https://funpay.com/lots/948/"),
     ("PUBG UC", "https://funpay.com/lots/1013/"),
     ("Genshin Луна", "https://funpay.com/lots/3491/"),
+    ("Roblox Робуксы", "https://funpay.com/lots/1264/"),
+    ("Free Fire алмазы", "https://funpay.com/lots/998/"),
+    ("Marvel Rivals", "https://funpay.com/lots/3051/"),
+    ("Once Human", "https://funpay.com/lots/3373/"),
 ]
 
-# ================================================================
-# СПИСОК РАБОЧИХ ПОЗИЦИЙ — ТО, ЧТО ПОПАДАЁТ В СВОДКУ
-# Ключ: (раздел, номинал, регион, способ) -> закупка ₽ из FZR.
-# Добавляешь новую позицию = добавляешь одну строку сюда.
-# Номинал = сумма пакета (156+16 -> 172; 250+25 -> 275).
-# ================================================================
-WATCHLIST = {
-    ("MLBB алмазы", 172, "RU", "ID"): 175.50,
-    ("MLBB алмазы", 275, "RU", "ID"): 319.20,
-    ("MLBB алмазы", 565, "RU", "ID"): 640.20,
-    ("MLBB алмазы", 706, "Global", "ID"): 701.30,
-    ("MLBB алмазы", 3688, "Global", "ID"): 3507.00,
-    ("Genshin Луна", 30, "OTHER", "ID"): 344.83,      # Welkin (30 дней)
-    ("PUBG UC", 60, "OTHER", "ID"): 68.80,
-}
+# RSC-цены для сравнения (если есть RSC_API_TOKEN): как искать оффер.
+RSC_LOOKUPS = [
+    {"key": ("PUBG UC", "60", "OTHER", "ID"), "family": "top-ups",
+     "query": "pubg", "match": r"^60[_ \+\d]?uc|^60\s*uc", "region_hint": None},
+    {"key": ("Genshin Луна", "Welkin", "OTHER", "ID"), "family": "top-ups",
+     "query": "genshin", "match": r"welkin|moon", "region_hint": None},
+    {"key": ("MLBB алмазы", "275", "RU/CIS", "*"), "family": "top-ups",
+     "query": "mobile legends", "match": r"^275[_ ]diamonds|^275\s+\+", "region_hint": "ru"},
+    {"key": ("MLBB алмазы", "565", "RU/CIS", "*"), "family": "top-ups",
+     "query": "mobile legends", "match": r"^565[_ ]diamonds|^565\s+\+", "region_hint": "ru"},
+    {"key": ("MLBB алмазы", "250+25", "RU/CIS", "*"), "family": "top-ups",
+     "query": "mobile legends", "match": r"250.{0,4}25.{0,20}bonus|^250[_ ]25[_ ]diamonds", "region_hint": "global"},
+    {"key": ("MLBB алмазы", "625+81", "Global", "ID"), "family": "top-ups",
+     "query": "mobile legends", "match": r"625.{0,4}81", "region_hint": "global"},
+    {"key": ("MLBB алмазы", "3099+589", "Global", "ID"), "family": "top-ups",
+     "query": "mobile legends", "match": r"3099", "region_hint": "global"},
+    {"key": ("MLBB алмазы", "Weekly", "RU/CIS", "*"), "family": "top-ups",
+     "query": "mobile legends", "match": r"weekly_pass|weekly pass", "region_hint": "ru"},
+    {"key": ("Roblox Робуксы", "50", "Global", "*"), "family": "gift-cards",
+     "query": "roblox", "match": r"^50[_ ]robux|^50 robux", "region_hint": "global"},
+    {"key": ("Roblox Робуксы", "1500", "RU/CIS", "*"), "family": "gift-cards",
+     "query": "roblox", "match": r"^1500[_ ]robux|^1500 robux", "region_hint": "ru"},
+]
 
 # Пороги цветовых меток (процент маржи от закупки)
 GREEN = 25.0    # >=25% — жирная жила
 YELLOW = 10.0   # 10-25% — рабочая
-# ниже 10% — красная, ниже точки входа — пропуск
+# ниже 10% — белая, ниже точки входа — красная
 
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -92,6 +132,25 @@ TG_TOKEN = os.environ.get("TG_TOKEN", "")
 TG_CHAT = os.environ.get("TG_CHAT", "")
 
 # ================================================================
+
+
+def http_get(url):
+    req = urllib.request.Request(url, headers={
+        "User-Agent": USER_AGENT,
+        "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8",
+        "Connection": "close",
+    })
+    last_err = None
+    for attempt in range(1, RETRIES + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
+                return resp.read().decode("utf-8", errors="replace")
+        except Exception as e:
+            last_err = e
+            print(f"  ! Попытка {attempt}/{RETRIES}: {e}")
+            if attempt < RETRIES:
+                time.sleep(4)
+    raise RuntimeError(f"Не удалось загрузить {url}: {last_err}")
 
 
 def rsc_get(path):
@@ -141,25 +200,6 @@ def rsc_lookup_prices():
             print(f"[RSC] запрос не прошёл для {item['key']}: {e}")
         time.sleep(2)
     return result
-
-
-def http_get(url):
-    req = urllib.request.Request(url, headers={
-        "User-Agent": USER_AGENT,
-        "Accept-Language": "ru-RU,ru;q=0.9,en;q=0.8",
-        "Connection": "close",
-    })
-    last_err = None
-    for attempt in range(1, RETRIES + 1):
-        try:
-            with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
-                return resp.read().decode("utf-8", errors="replace")
-        except Exception as e:
-            last_err = e
-            print(f"  ! Попытка {attempt}/{RETRIES}: {e}")
-            if attempt < RETRIES:
-                time.sleep(4)
-    raise RuntimeError(f"Не удалось загрузить {url}: {last_err}")
 
 
 VOID_TAGS = {"br", "img", "hr", "meta", "link", "input", "source"}
@@ -241,19 +281,40 @@ def to_rub(value, currency):
     return None
 
 
-def extract_nominal(desc):
+def extract_package(desc):
+    """Точный лейбл пакета: 'A+B' для бонус-пакетов, 'N' для обычных,
+    'Welkin'/'Weekly'/'Twilight' для подписок. Номиналы не складываем."""
     if not desc:
         return None
     head = desc.split(",")[0]
+    low = desc.lower()
+    if "welkin" in low or "луна" in low:
+        return "Welkin"
+    if "shining" in low and ("star" in low or "звез" in low):
+        return "ShiningStar"
+    if "twilight" in low:
+        return "Twilight"
+    if re.search(r"weekly|недельн", low):
+        if "lite" in low:
+            return "WeeklyLite"
+        return "Weekly"
     head = re.sub(r"\d+\s*/\s*\d+", " ", head)
     m = re.search(r"(\d+)\s*\+\s*(\d+)", head)
     if m:
-        return int(m.group(1)) + int(m.group(2))
+        return f"{int(m.group(1))}+{int(m.group(2))}"
+    m = re.search(r"(\d+)\s*(?:💎|алмаз|diamond|камен|украс)", head, re.IGNORECASE)
+    if m:
+        return m.group(1)
     m = re.search(r"(\d[\d\u00a0\u202f ]{0,7})\s*[\u0430-\u044fA-Za-z]", head)
     if m:
         num = m.group(1).replace("\u00a0", "").replace("\u202f", "").replace(" ", "")
         if num.isdigit():
-            return int(num)
+            return num
+    # Fallback: номинал во второй части деск (например «Другое количество, 50 робуксов, Россия»)
+    m = re.search(r"(\d+)\s*(?:робукс|robux|алмаз|diamond|💎|латти|lattice|кристал)", low,
+                  re.IGNORECASE)
+    if m:
+        return m.group(1)
     return None
 
 
@@ -268,13 +329,16 @@ def extract_region(desc):
     low = desc.lower()
     if any(w in low for w in EXOTIC_WORDS):
         return "EXOTIC"
-    parts = [p.strip() for p in desc.split(",")]
-    for p in parts:
-        if p in {"RU", "Global", "CIS", "EU", "Turkey", "Прочее"}:
-            return p
-    for p in parts:
-        if p in {"РФ", "РОССИЯ", "Россия"}:
-            return "RU"
+    if re.search(r"\b(EU|европ)", low, re.IGNORECASE):
+        return "EU"
+    if re.search(r"\b(CIS|СНГ|RU|РФ|Россия|российск)", low, re.IGNORECASE):
+        return "RU/CIS"
+    if re.search(r"\b(Global|Глобал|весь мир|америк|США|Другие страны)", low, re.IGNORECASE):
+        return "Global"
+    if re.search(r"\b(Turkey|Турция)", low, re.IGNORECASE):
+        return "Turkey"
+    if re.search(r"\b(KZ|Казахстан)", low, re.IGNORECASE):
+        return "KZ"
     return "OTHER"
 
 
@@ -289,24 +353,25 @@ def scan_section(name, url):
     p.feed(html_text)
     groups = {}
     for lot in p.lots:
+        desc = unicodedata.normalize("NFKC", lot["desc"])
         price, currency = parse_price(lot["price"])
         rub = to_rub(price, currency)
-        nom = extract_nominal(lot["desc"])
-        region = extract_region(lot["desc"])
-        method = extract_method(lot["desc"])
-        if rub is None or nom is None or region == "EXOTIC":
+        pkg = extract_package(desc)
+        region = extract_region(desc)
+        method = extract_method(desc)
+        if rub is None or pkg is None or region == "EXOTIC":
             continue
-        key = (nom, region, method)
+        key = (pkg, region, method)
         g = groups.setdefault(key, {"prices": [], "auto": 0})
         g["prices"].append(rub)
         if lot["auto"]:
             g["auto"] += 1
     rows = []
-    for (nom, region, method), g in groups.items():
+    for (pkg, region, method), g in groups.items():
         if len(g["prices"]) < 2:
             continue
         rows.append({
-            "section": name, "nominal": nom, "region": region, "method": method,
+            "section": name, "package": pkg, "region": region, "method": method,
             "lots": len(g["prices"]), "auto": g["auto"],
             "min_rub": round(min(g["prices"]), 2),
             "median_rub": round(median(g["prices"]), 2),
@@ -325,20 +390,20 @@ def build_watchlist_report(all_rows, rsc_prices):
     for section, url in SECTIONS:
         rows = [r for r in all_rows if r["section"] == section]
         hits = []
-        for (sec, nom, region, method), buy_fzr in WATCHLIST.items():
+        for (sec, pkg, region, method), buy_fzr in WATCHLIST.items():
             if sec != section:
                 continue
             match = next((r for r in rows
-                          if r["nominal"] == nom and r["region"] == region
-                          and r["method"] == method), None)
-            rsc = rsc_prices.get((sec, nom, region, method))
+                          if r["package"] == pkg and (r["region"] == region or region == "*")
+                          and (r["method"] == method or method == "*")), None)
+            rsc = rsc_prices.get((sec, pkg, region, method))
             buy = min(buy_fzr, rsc[0]) if rsc else buy_fzr
-            src = "FZR" if buy == buy_fzr and (not rsc or buy_fzr <= rsc[0]) else "RSC"
-            hits.append((nom, region, method, buy_fzr, rsc, src, match))
+            src = "RSC" if rsc and rsc[0] < buy_fzr else "FZR"
+            hits.append((pkg, region, method, buy_fzr, rsc, src, match))
         if not hits:
             continue
         sec_lines = [f"\n<b>{section}</b>"]
-        for nom, region, method, buy_fzr, rsc, src, match in hits:
+        for pkg, region, method, buy_fzr, rsc, src, match in hits:
             buy = min(buy_fzr, rsc[0]) if rsc else buy_fzr
             entry = round(buy / 0.97, 2)
             if rsc:
@@ -347,13 +412,13 @@ def build_watchlist_report(all_rows, rsc_prices):
                 buy_info = f"закуп FZR {fmt_num(buy_fzr)}"
             if match is None:
                 sec_lines.append(
-                    f"⚪ {nom} {region}: рынок пуст — поле свободно, "
+                    f"⚪ {pkg} {region}: рынок пуст — поле свободно, "
                     f"точка входа {fmt_num(entry)} · {buy_info}")
                 continue
             mn = match["min_rub"]
             if mn < entry - 0.01:
                 sec_lines.append(
-                    f"🔴 {nom} {region}: мин {fmt_num(mn)} НИЖЕ точки входа "
+                    f"🔴 {pkg} {region}: мин {fmt_num(mn)} НИЖЕ точки входа "
                     f"{fmt_num(entry)} — не входить · {buy_info}")
                 continue
             pole = round(max(entry, mn - 0.5), 2)
@@ -366,7 +431,7 @@ def build_watchlist_report(all_rows, rsc_prices):
             else:
                 mark = "⚪"
             sec_lines.append(
-                f"{mark} {nom} {region}: мин {fmt_num(mn)} → поле {fmt_num(pole)} "
+                f"{mark} {pkg} {region}: мин {fmt_num(mn)} → поле {fmt_num(pole)} "
                 f"→ <b>+{fmt_num(margin)} ₽ ({pct:+.0f}%)</b> · {buy_info}"
                 f" · лотов {match['lots']}")
         lines.extend(sec_lines)
@@ -374,7 +439,8 @@ def build_watchlist_report(all_rows, rsc_prices):
         return None
     text = ("<b>FunPay сводка</b> · курс FunPay " + str(FUNPAY_USD_RATE)
             + " · курс RSC " + str(RSC_USD_RATE) + "\n"
-            "🟢 жила ≥25% · 🟡 10–25% · ⚪ тонко · 🔴 не входить\n")
+            "🟢 жила ≥25% · 🟡 10–25% · ⚪ тонко · 🔴 не входить\n"
+            "<i>250+25 — новичковый бонус, 275 — обычное пополнение. Это разные товары.</i>\n")
     return text + "\n".join(lines)
 
 
