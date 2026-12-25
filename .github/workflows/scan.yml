@@ -1,15 +1,16 @@
-# Положить в репозиторий по пути: .github/workflows/scan.yml
-name: funpay-scan
+name: FunPay scan + dashboard
 
 on:
   schedule:
-    - cron: "30 */2 * * *"   # каждые 2 часа (GitHub может сдвигать на 10-20 минут)
-  workflow_dispatch: {}      # кнопка ручного запуска в интерфейсе Actions
+    - cron: "0 */2 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
 
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -17,8 +18,16 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Run FunPay scan
-        run: python funpay_scan_bot.py
+      - name: Scan + build dashboard
         env:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT: ${{ secrets.TG_CHAT }}
+          FZR_API_TOKEN: ${{ secrets.FZR_API_TOKEN }}
+        run: python funpay_scan_bot_v8.py
+
+      - name: Publish dashboard
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: ./docs
