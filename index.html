@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZapShop - сканер FunPay</title>
+<style>
+:root {
+  --bg:#0f1420; --card:#171e2e; --line:#243050; --text:#e6ebf5; --dim:#8b96b3;
+  --green:#22c55e; --yellow:#eab308; --white:#9aa6c0; --red:#ef4444; --gray:#4b5568;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text);
+  font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif; }
+.wrap { max-width:1180px; margin:0 auto; padding:24px 16px 60px; }
+header { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:8px; }
+h1 { font-size:22px; margin:0; }
+.sub { color:var(--dim); font-size:13px; margin-bottom:14px; }
+.btn { background:#2f6fed; color:#fff; border:0; border-radius:10px;
+  padding:9px 16px; font-size:14px; text-decoration:none; display:inline-block; }
+.btn:hover { background:#3f7ef8; }
+.legend { color:var(--dim); font-size:12.5px; margin:10px 0 22px; line-height:1.7; }
+.legend b { color:var(--text); }
+h2 { font-size:17px; margin:26px 0 10px; }
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+.card-head { font-weight:700; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.card-body { font-size:14px; line-height:1.55; }
+.card-foot { color:var(--dim); font-size:12px; margin-top:10px; border-top:1px solid var(--line); padding-top:8px; }
+.badge { border-radius:999px; padding:3px 10px; font-size:12px; font-weight:600; white-space:nowrap; }
+.b-green { background:rgba(34,197,94,.16); color:var(--green); }
+.b-yellow { background:rgba(234,179,8,.16); color:var(--yellow); }
+.b-white { background:rgba(154,166,192,.14); color:var(--white); }
+.b-red { background:rgba(239,68,68,.16); color:var(--red); }
+.b-gray { background:rgba(75,85,104,.25); color:var(--gray); }
+.card-green { border-color:rgba(34,197,94,.45); }
+.card-yellow { border-color:rgba(234,179,8,.45); }
+.card-red { border-color:rgba(239,68,68,.5); }
+.filters { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+.filters button { background:var(--card); color:var(--dim); border:1px solid var(--line);
+  border-radius:999px; padding:6px 14px; font-size:13px; cursor:pointer; }
+.filters button.on { background:#2f6fed; color:#fff; border-color:#2f6fed; }
+.tbl-wrap { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:auto; }
+table { border-collapse:collapse; width:100%; min-width:900px; font-size:13.5px; }
+th { text-align:left; color:var(--dim); font-weight:600; padding:10px 12px;
+  border-bottom:1px solid var(--line); white-space:nowrap; cursor:pointer; user-select:none; }
+th.num, td.num { text-align:right; white-space:nowrap; }
+td { padding:9px 12px; border-bottom:1px solid rgba(36,48,80,.55); }
+tr.r-green td:nth-child(8) { color:var(--green); }
+tr.r-yellow td:nth-child(8) { color:var(--yellow); }
+tr.r-red td:nth-child(8) { color:var(--red); }
+.dim { color:var(--dim); font-size:12px; }
+footer { color:var(--dim); font-size:12.5px; margin-top:26px; line-height:1.6; }
+</style></head><body><div class="wrap">
+<header>
+  <h1>⚡ ZapShop - сканер FunPay</h1>
+  <a class="btn" href="https://github.com/Art2095/funpay-scan/actions" target="_blank">🔄 Обновить</a>
+</header>
+<div class="sub">Обновлено: <b>25.12.2026 19:04 UTC</b> · закупка USDT <b>85.0 ₽</b> (среднее) ·
+FunPay USD-курс <b>80.6</b> · закупка: FZR (живые цены API)</div>
+<div class="legend"><b>🟢</b> жила ≥25% · <b>🟡</b> рабочая 10–25% · <b>⚪</b> тонко &lt;10% ·
+<b>🔴</b> мин рынка ниже точки входа - не входить · <b>⚫</b> рынок пуст/нет данных.
+Маржа чистыми - после комиссии FunPal 3%.</div>
+<h2>🎮 Roblox 50R - главный товар</h2>
+<div class="cards"><div class="card card-white"><div class="card-head">Россия <span class="badge b-white">⚪ +0,60%</span></div><div class="card-body">Мин рынка: <b>56,92 ₽</b> (покупатель)<br>Поле: <b>48,55 ₽</b><br>Покупатель: <b>56,86 ₽</b><br>Маржа: <b>0,27 ₽ (+0.6%)</b></div><div class="card-foot">закупка 46,82 ₽ (FZR API) · лотов 45</div></div><div class="card card-white"><div class="card-head">Европа <span class="badge b-white">⚪ +0,60%</span></div><div class="card-body">Мин рынка: <b>56,92 ₽</b> (покупатель)<br>Поле: <b>48,55 ₽</b><br>Покупатель: <b>56,86 ₽</b><br>Маржа: <b>0,27 ₽ (+0.6%)</b></div><div class="card-foot">закупка 46,82 ₽ (FZR API) · лотов 14</div></div><div class="card card-white"><div class="card-head">Global <span class="badge b-white">⚪ +0,60%</span></div><div class="card-body">Мин рынка: <b>56,92 ₽</b> (покупатель)<br>Поле: <b>48,55 ₽</b><br>Покупатель: <b>56,86 ₽</b><br>Маржа: <b>0,27 ₽ (+0.6%)</b></div><div class="card-foot">закупка 46,82 ₽ (FZR API) · лотов 56</div></div></div>
+<h2>📋 Все ниши</h2>
+<div class="filters">
+  <button class="on" data-f="all">Все</button>
+  <button data-f="Россия">Россия</button>
+  <button data-f="Европа">Европа</button>
+  <button data-f="Global">Global</button>
+  <button data-f="green">Только 🟢</button>
+</div>
+<div class="tbl-wrap"><table id="tbl">
+<thead><tr>
+  <th>Товар</th><th>Регион</th><th class="num">Закупка ₽</th>
+  <th class="num">Точка входа</th><th class="num">Поле ₽ (ввод)</th>
+  <th class="num">Покупатель ₽</th><th class="num">Маржа ₽</th>
+  <th class="num">Маржа %</th><th>Статус</th><th class="num">Лотов</th>
+</tr></thead>
+<tbody>
+<tr class='r-white'><td><b>275</b></td><td>Россия</td><td class='num'>398,65 <span class='dim'>FZR API</span></td><td class='num'>410,98</td><td class='num'>410,98</td><td class='num'>410,98</td><td class='num'><b>0,00</b></td><td class='num'>0,0%</td><td><span class='badge b-white'>⚪ + 0,00%</span></td><td class='num dim'>87</td></tr><tr class='r-white'><td><b>565</b></td><td>Россия</td><td class='num'>801,55 <span class='dim'>FZR API</span></td><td class='num'>826,34</td><td class='num'>826,34</td><td class='num'>826,34</td><td class='num'><b>-0,00</b></td><td class='num'>-0,0%</td><td><span class='badge b-white'>⚪ + -0,00%</span></td><td class='num dim'>82</td></tr><tr class='r-white'><td><b>1155</b></td><td>Россия</td><td class='num'>1 608,20 <span class='dim'>FZR API</span></td><td class='num'>1 657,94</td><td class='num'>1 658,80</td><td class='num'>1 658,80</td><td class='num'><b>0,84</b></td><td class='num'>0,1%</td><td><span class='badge b-white'>⚪ + 0,10%</span></td><td class='num dim'>70</td></tr><tr class='r-yellow'><td><b>250+25</b></td><td>Россия</td><td class='num'>324,00 <span class='dim'>FZR API</span></td><td class='num'>334,02</td><td class='num'>403,97</td><td class='num'>403,97</td><td class='num'><b>67,85</b></td><td class='num'>20,9%</td><td><span class='badge b-yellow'>🟡 + 20,90%</span></td><td class='num dim'>65</td></tr><tr class='r-green'><td><b>625+81</b></td><td>Global</td><td class='num'>821,10 <span class='dim'>FZR API</span></td><td class='num'>846,49</td><td class='num'>1 074,08</td><td class='num'>1 074,08</td><td class='num'><b>220,76</b></td><td class='num'>26,9%</td><td><span class='badge b-green'>🟢 + 26,90%</span></td><td class='num dim'>6</td></tr><tr class='r-yellow'><td><b>3099+589</b></td><td>Global</td><td class='num'>4 105,50 <span class='dim'>FZR API</span></td><td class='num'>4 232,47</td><td class='num'>4 662,60</td><td class='num'>4 662,60</td><td class='num'><b>417,22</b></td><td class='num'>10,2%</td><td><span class='badge b-yellow'>🟡 + 10,20%</span></td><td class='num dim'>3</td></tr><tr class='r-green'><td><b>Weekly</b></td><td>Россия</td><td class='num'>158,95 <span class='dim'>FZR API</span></td><td class='num'>163,87</td><td class='num'>265,99</td><td class='num'>265,99</td><td class='num'><b>99,06</b></td><td class='num'>62,3%</td><td><span class='badge b-green'>🟢 + 62,30%</span></td><td class='num dim'>2</td></tr><tr class='r-gray'><td><b>Twilight</b></td><td>Global</td><td class='num'>692,84 <span class='dim'>FZR API</span></td><td class='num'>714,27</td><td class='num'>—</td><td class='num'>—</td><td class='num'><b>—</b></td><td class='num'>—</td><td><span class='badge b-gray'>⚫ рынок пуст</span></td><td class='num dim'>0</td></tr><tr class='r-white'><td><b>60</b></td><td>—</td><td class='num'>75,05 <span class='dim'>FZR API</span></td><td class='num'>77,37</td><td class='num'>83,15</td><td class='num'>83,15</td><td class='num'><b>5,61</b></td><td class='num'>7,5%</td><td><span class='badge b-white'>⚪ + 7,50%</span></td><td class='num dim'>113</td></tr><tr class='r-green'><td><b>Welkin</b></td><td>—</td><td class='num'>340,62 <span class='dim'>FZR API</span></td><td class='num'>351,15</td><td class='num'>494,53</td><td class='num'>494,53</td><td class='num'><b>139,07</b></td><td class='num'>40,8%</td><td><span class='badge b-green'>🟢 + 40,80%</span></td><td class='num dim'>43</td></tr><tr class='r-white'><td><b>1500</b></td><td>Россия</td><td class='num'>1 629,01 <span class='dim'>FZR API</span></td><td class='num'>1 679,39</td><td class='num'>1 679,39</td><td class='num'>1 679,39</td><td class='num'><b>-0,00</b></td><td class='num'>-0,0%</td><td><span class='badge b-white'>⚪ + -0,00%</span></td><td class='num dim'>7</td></tr><tr class='r-white'><td><b>3625</b></td><td>Россия</td><td class='num'>2 924,68 <span class='dim'>FZR API</span></td><td class='num'>3 015,13</td><td class='num'>3 141,80</td><td class='num'>3 141,80</td><td class='num'><b>122,87</b></td><td class='num'>4,2%</td><td><span class='badge b-white'>⚪ + 4,20%</span></td><td class='num dim'>4</td></tr><tr class='r-white'><td><b>2000</b></td><td>Россия</td><td class='num'>1 596,81 <span class='dim'>FZR API</span></td><td class='num'>1 646,20</td><td class='num'>1 646,20</td><td class='num'>1 646,20</td><td class='num'><b>0,00</b></td><td class='num'>0,0%</td><td><span class='badge b-white'>⚪ + 0,00%</span></td><td class='num dim'>63</td></tr><tr class='r-white'><td><b>1000</b></td><td>Global</td><td class='num'>798,25 <span class='dim'>FZR API</span></td><td class='num'>822,94</td><td class='num'>822,94</td><td class='num'>822,94</td><td class='num'><b>0,00</b></td><td class='num'>0,0%</td><td><span class='badge b-white'>⚪ + 0,00%</span></td><td class='num dim'>83</td></tr><tr class='r-white'><td><b>500</b></td><td>Global</td><td class='num'>409,80 <span class='dim'>FZR API</span></td><td class='num'>422,47</td><td class='num'>422,47</td><td class='num'>422,47</td><td class='num'><b>-0,00</b></td><td class='num'>-0,0%</td><td><span class='badge b-white'>⚪ + -0,00%</span></td><td class='num dim'>63</td></tr><tr class='r-yellow'><td><b>110</b></td><td>Россия</td><td class='num'>65,42 <span class='dim'>FZR API</span></td><td class='num'>67,44</td><td class='num'>76,26</td><td class='num'>76,26</td><td class='num'><b>8,55</b></td><td class='num'>13,1%</td><td><span class='badge b-yellow'>🟡 + 13,10%</span></td><td class='num dim'>50</td></tr><tr class='r-yellow'><td><b>6160</b></td><td>Россия</td><td class='num'>3 314,82 <span class='dim'>FZR API</span></td><td class='num'>3 417,34</td><td class='num'>3 936,45</td><td class='num'>3 936,45</td><td class='num'><b>503,54</b></td><td class='num'>15,2%</td><td><span class='badge b-yellow'>🟡 + 15,20%</span></td><td class='num dim'>23</td></tr><tr class='r-yellow'><td><b>25</b></td><td>Европа</td><td class='num'>21,38 <span class='dim'>FZR API</span></td><td class='num'>22,04</td><td class='num'>26,24</td><td class='num'>26,24</td><td class='num'><b>4,07</b></td><td class='num'>19,0%</td><td><span class='badge b-yellow'>🟡 + 19,00%</span></td><td class='num dim'>6</td></tr><tr class='r-yellow'><td><b>2420</b></td><td>Европа</td><td class='num'>1 683,48 <span class='dim'>FZR ручн.</span></td><td class='num'>1 735,55</td><td class='num'>2 017,56</td><td class='num'>2 017,56</td><td class='num'><b>273,55</b></td><td class='num'>16,2%</td><td><span class='badge b-yellow'>🟡 + 16,20%</span></td><td class='num dim'>2</td></tr><tr class='r-yellow'><td><b>Weekly</b></td><td>Россия</td><td class='num'>130,85 <span class='dim'>FZR API</span></td><td class='num'>134,90</td><td class='num'>154,74</td><td class='num'>154,74</td><td class='num'><b>19,25</b></td><td class='num'>14,7%</td><td><span class='badge b-yellow'>🟡 + 14,70%</span></td><td class='num dim'>4</td></tr><tr class='r-yellow'><td><b>100</b></td><td>*</td><td class='num'>67,15 <span class='dim'>FZR API</span></td><td class='num'>69,23</td><td class='num'>77,98</td><td class='num'>77,98</td><td class='num'><b>8,49</b></td><td class='num'>12,6%</td><td><span class='badge b-yellow'>🟡 + 12,60%</span></td><td class='num dim'>125</td></tr><tr class='r-yellow'><td><b>1000</b></td><td>*</td><td class='num'>671,50 <span class='dim'>FZR API</span></td><td class='num'>692,27</td><td class='num'>791,20</td><td class='num'>791,20</td><td class='num'><b>95,96</b></td><td class='num'>14,3%</td><td><span class='badge b-yellow'>🟡 + 14,30%</span></td><td class='num dim'>132</td></tr><tr class='r-white'><td><b>62</b></td><td>*</td><td class='num'>79,73 <span class='dim'>FZR API</span></td><td class='num'>82,20</td><td class='num'>87,47</td><td class='num'>87,47</td><td class='num'><b>5,12</b></td><td class='num'>6,4%</td><td><span class='badge b-white'>⚪ + 6,40%</span></td><td class='num dim'>28</td></tr><tr class='r-gray'><td><b>ShiningStar</b></td><td>*</td><td class='num'>76,50 <span class='dim'>FZR API</span></td><td class='num'>78,87</td><td class='num'>—</td><td class='num'>—</td><td class='num'><b>—</b></td><td class='num'>—</td><td><span class='badge b-gray'>⚫ рынок пуст</span></td><td class='num dim'>0</td></tr>
+</tbody></table></div>
+<footer>Мин - сигнал, а не гарантия. Перед закупкой смотри лот глазами.<br>
+Обновление: GitHub Actions запускает скан каждые 2 часа и публикует эту страницу ·
+кнопка «Обновить» запускает внеплановый скан (Run workflow).</footer>
+<script>
+const buttons=document.querySelectorAll('.filters button');
+buttons.forEach(b=>b.addEventListener('click',()=>{
+  buttons.forEach(x=>x.classList.remove('on')); b.classList.add('on');
+  const f=b.dataset.f;
+  document.querySelectorAll('#tbl tbody tr').forEach(tr=>{
+    const ok=f==='all'?true:(f==='green'?tr.classList.contains('r-green')
+      :tr.children[1].textContent===f);
+    tr.style.display=ok?'':'none';
+  });
+}));
+document.querySelectorAll('#tbl th').forEach((th,i)=>{
+  th.addEventListener('click',()=>{
+    const tb=document.querySelector('#tbl tbody');
+    const rows=[...tb.querySelectorAll('tr')];
+    const dir=th.dataset.d==='1'?-1:1; th.dataset.d=th.dataset.d==='1'?'':'1';
+    const num=i>=2&&i<=9;
+    rows.sort((a,b)=>{
+      const x=a.children[i].textContent.trim().replace(/\s/g,'').replace(',','.').replace('+','');
+      const y=b.children[i].textContent.trim().replace(/\s/g,'').replace(',','.').replace('+','');
+      const nx=parseFloat(x),ny=parseFloat(y);
+      if(num&&!isNaN(nx)&&!isNaN(ny))return(nx-ny)*dir;
+      return x.localeCompare(y,'ru')*dir;
+    });
+    rows.forEach(r=>tb.appendChild(r));
+  });
+});
+</script>
+</div></body></html>
